@@ -96,19 +96,33 @@ function onPhrase(t){t=t.toLowerCase();$("st").textContent="Слышу: "+t;answ
   let best=blk,score=0;B.forEach((b,i)=>{const s=b.k.filter(w=>t.includes(w)).length*(i===blk?1.5:1);if(s>score){score=s;best=i}});
  if(score>=2&&best!==blk){set(best);setTimeout(react,1200)}
  heard+=t.split(/\s+/).length;if(heard>90&&Date.now()-lastQ>20000){heard=0;setTimeout(ask,1500)}}
+let ac=null,micStream=null,starting=false;
+function videoTrack(){const v=$("v");if(v.srcObject)return v.srcObject.getAudioTracks()[0]||null;
+ if(v.getAttribute("src")&&!v.paused&&v.captureStream)return v.captureStream().getAudioTracks()[0]||null;return null}
+async function startRec(){if(starting)return;starting=true;
+ try{const t=videoTrack();
+  if(!t){rec.start();$("st").textContent="Слушаю микрофон"}
+  else{if(!micStream)micStream=await Promise.race([navigator.mediaDevices.getUserMedia({audio:true}).catch(()=>null),new Promise(r=>setTimeout(r,4000,null))]);
+   if(ac)ac.close();ac=new AudioContext();await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,1000))]);
+   let track=t;
+   if(micStream&&ac.state==="running"){const d=ac.createMediaStreamDestination();ac.createMediaStreamSource(new MediaStream([t])).connect(d);ac.createMediaStreamSource(micStream).connect(d);track=d.stream.getAudioTracks()[0]}
+   if(listening)rec.start(track);$("st").textContent=track===t?"Слушаю звук видео":"Слушаю звук видео и микрофон"}
+ }catch(e){if(e.name!=="InvalidStateError")$("st").textContent="Не удалось начать прослушивание: "+e.name}
+ starting=false}
+function resource(){if(listening&&rec)rec.abort()}
 function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){$("st").textContent="Распознавание речи работает только в Google Chrome.";return}
  if(listening){listening=false;rec.stop();$("mic").classList.remove("on");$("mic").textContent="Слушать эксперта";return}
  rec=new R();rec.lang="ru-RU";rec.continuous=true;rec.interimResults=false;
  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onPhrase(e.results[i][0].transcript)};
  rec.onerror=e=>{$("st").textContent="Микрофон: "+e.error;if(e.error==="not-allowed")listening=false};
- rec.onend=()=>{if(listening)try{rec.start()}catch(_){}};
- listening=true;rec.start();$("mic").classList.add("on");$("mic").textContent="Слушаю"}
+ rec.onend=()=>{if(listening)startRec()};
+ listening=true;startRec();$("mic").classList.add("on");$("mic").textContent="Слушаю"}
 let src="";
-function stop(){const v=$("v"),fr=$("fr");fr.removeAttribute("src");fr.style.display="none";v.pause();v.controls=false;v.muted=true;if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute("src");v.load()}if(v.srcObject)v.srcObject.getTracks().forEach(x=>x.stop());v.srcObject=null;v.style.display="none";$("hint").style.display="";src="";$("cam").classList.remove("on");$("scr").classList.remove("on")}
+function stop(){const v=$("v"),fr=$("fr");fr.removeAttribute("src");fr.style.display="none";v.pause();v.controls=false;v.muted=true;if(v.src){URL.revokeObjectURL(v.src);v.removeAttribute("src");v.load()}if(v.srcObject)v.srcObject.getTracks().forEach(x=>x.stop());v.srcObject=null;v.style.display="none";$("hint").style.display="";src="";$("cam").classList.remove("on");$("scr").classList.remove("on");resource()}
 async function show(kind){const was=src;stop();if(was===kind)return;const v=$("v");
- try{v.srcObject=kind==="cam"?await navigator.mediaDevices.getUserMedia({video:true}):await navigator.mediaDevices.getDisplayMedia({video:true});
-  src=kind;v.style.transform=kind==="cam"?"scaleX(-1)":"";v.style.display="block";$("hint").style.display="none";$(kind).classList.add("on");v.srcObject.getVideoTracks()[0].onended=stop}
+ try{v.srcObject=kind==="cam"?await navigator.mediaDevices.getUserMedia({video:true}):await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+  src=kind;v.style.transform=kind==="cam"?"scaleX(-1)":"";v.style.display="block";$("hint").style.display="none";$(kind).classList.add("on");v.srcObject.getVideoTracks()[0].onended=stop;resource()}
  catch(e){$("st").textContent="Видео недоступно: "+e.name}}
 function embed(u){let m;
  if(m=u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|live\/|shorts\/|embed\/))([\w-]{11})/))return "https://www.youtube.com/embed/"+m[1];
@@ -119,6 +133,7 @@ $("link").onclick=()=>{const u=prompt("Ссылка на видео (Kinescope, 
  if(!e){$("st").textContent="Нужна ссылка, которая начинается с https://";return}stop();const fr=$("fr");fr.src=e;fr.style.display="block";$("hint").style.display="none"};
 $("file").onclick=()=>$("f").click();
 $("f").onchange=e=>{const x=e.target.files[0];if(!x)return;stop();const v=$("v");v.src=URL.createObjectURL(x);v.muted=false;v.controls=true;v.style.transform="";v.style.display="block";$("hint").style.display="none";v.play().catch(()=>{});e.target.value=""};
+$("v").addEventListener("playing",()=>{if($("v").getAttribute("src"))setTimeout(resource,300)});
 $("cam").onclick=()=>show("cam");$("scr").onclick=()=>show("scr");
 $("start").onclick=()=>{if(!timer)toggle();if(!listening)mic()};
 $("mic").onclick=mic;$("go").onclick=toggle;$("plus").onclick=()=>plus(10);$("ask").onclick=ask;
