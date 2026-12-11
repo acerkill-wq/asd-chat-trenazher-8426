@@ -82,7 +82,7 @@ const A=[
 [/что (вам )?меша|что пугает|чего бои|сложнее всего|какие трудности/,["Не знаю, где искать клиентов","Боюсь ошибиться в смете","Не знаю, сколько просить","Мало опыта","Нет времени","Стесняюсь себя продавать","Страшно без стабильного дохода"]],
 [/(напишите|у вас|а вы|вы |кто ).{0,30}договор/,["С договором","Без договора, к сожалению","Только переписка","Теперь всегда с договором","Не знаю, как составить"]],
 [/(напишите|какую|а вы|вы берёте|вы берете|кто ).{0,30}предоплат/,["30%","50%","Беру половину","Не брала ни разу","Стесняюсь просить"]],
-[/сколько (вы )?(берёте|берете|просите)|как считаете цену/,["Считаю по часам","По объёму","Называю наугад","Смотрю по сложности","Обычно занижаю"]],
+[/сколько (вы )?(берёте|берете|просите)|как (вы )?считаете цену/,["Считаю по часам","По объёму","Называю наугад","Смотрю по сложности","Обычно занижаю"]],
 [/готовы|начинаем|поехали/,["Готовы!","Да","Поехали","+","Начинаем"]],
 [/есть (ли )?вопросы|задавайте|спрашивайте/,null],
 [/плюс|согласны|было (ли )?такое|знакомо|(всё |все )понятно$|верно ведь|интересно ли/,["+","++","Да","Понятно","Было такое","Конечно","Ага","👍","+ да"]]];
@@ -102,7 +102,7 @@ function videoTrack(){const v=$("v");if(v.srcObject)return v.srcObject.getAudioT
 async function startRec(){if(starting)return;starting=true;
  try{const t=videoTrack();
   if(!t){rec.start();$("st").textContent="Слушаю микрофон"}
-  else{if(!micStream)micStream=await Promise.race([navigator.mediaDevices.getUserMedia({audio:true}).catch(()=>null),new Promise(r=>setTimeout(r,4000,null))]);
+  else{if(micStream===null){micStream=false;navigator.mediaDevices.getUserMedia({audio:true}).then(m=>{micStream=m;resource()}).catch(()=>{})}
    if(ac)ac.close();ac=new AudioContext();await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,1000))]);
    let track=t;
    if(micStream&&ac.state==="running"){const d=ac.createMediaStreamDestination();ac.createMediaStreamSource(new MediaStream([t])).connect(d);ac.createMediaStreamSource(micStream).connect(d);track=d.stream.getAudioTracks()[0]}
