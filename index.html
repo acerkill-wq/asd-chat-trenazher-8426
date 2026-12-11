@@ -204,4 +204,10 @@ $("start").onclick=()=>{
  $("start").textContent="Стоп";if(!timer){LOG.length=0;localStorage.removeItem("trenazherLog");toggle()}if(!listening)mic()};
 $("mic").onclick=mic;$("go").onclick=toggle;$("plus").onclick=()=>plus();$("ask").onclick=ask;
 document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;if(e.key>="1"&&e.key<="7")set(e.key-1);else if(e.code==="Space"){e.preventDefault();plus()}else if(e.code==="KeyF"){fire()}else if(e.code==="KeyQ")ask()});
+
+// чат бежит сразу при открытии; ?live=ID сразу ставит эфир YouTube
+$("st").parentElement&&($("st").style.display="none");
+const LIVE=new URLSearchParams(location.search).get("live");
+if(LIVE&&/^[\w-]{11}$/.test(LIVE)){const fr=$("fr");fr.src="https://www.youtube.com/embed/"+LIVE;fr.style.display="block";$("hint").style.display="none"}
+toggle();
 </script></body></html>
