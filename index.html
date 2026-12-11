@@ -82,7 +82,10 @@ const FQ=["Как совмещать подработку по сметам с �
 let turn=0;
 const OK=["Согласна","Согласен","Да, точно","Верно","Так и есть","Поддерживаю","Это про меня","Очень знакомо","Понятно","Интересно","Полезно","Записываю","Хорошо объясняете","Спасибо, по делу","Вот это важно","Да-да"];
 // чат идёт постоянно: короткие реакции часто, вопросы изредка
+let lastSpeech=0;
 function tick(){const now=Date.now();
+ // тишина: никто не соглашается и не ставит огоньки, только редкий вопрос
+ if(now-lastSpeech>8000){if(now-lastQ>45000){lastQ=now;ask()}timer=setTimeout(tick,2000);return}
  if(now-lastQ>35000){turn++;lastQ=now;
   if(turn%3===0&&remember()){}else if(turn%4===0)add(take("aq",AQ),"q");else if(turn%2===0)add(take("fq",FQ),"q");else ask();
   setTimeout(support,4000)}
@@ -175,8 +178,8 @@ function resource(){if(listening&&rec)rec.abort()}
 function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!R){$("st").textContent="Распознавание речи работает только в Google Chrome.";return}
  if(listening){listening=false;rec.stop();$("mic").classList.remove("on");$("mic").textContent="Слушать эксперта";return}
- rec=new R();rec.lang="ru-RU";rec.continuous=true;rec.interimResults=false;
- rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onPhrase(e.results[i][0].transcript)};
+ rec=new R();rec.lang="ru-RU";rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{lastSpeech=Date.now();for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onPhrase(e.results[i][0].transcript)};
  rec.onerror=e=>{$("st").textContent="Микрофон: "+e.error;if(e.error==="not-allowed")listening=false};
  rec.onend=()=>{if(listening)startRec()};
  listening=true;startRec();$("mic").classList.add("on");$("mic").textContent="Слушаю"}
