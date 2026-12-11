@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Тренажёр чата для эксперта</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Manrope,Arial,sans-serif;background:#1a2550;color:#1a2550;height:100vh;display:flex;flex-direction:column}
+header{background:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header b{font-size:17px;margin-right:auto}
+button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:9px;padding:8px 13px;background:#eef0f8;color:#1a2550;cursor:pointer}
+button.on{background:#ff3670;color:#fff}
+.warn{background:#ff3670;color:#fff;padding:7px 16px;font-size:14px;font-weight:700}
+#chat{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.m{background:#fff;border-radius:12px;padding:8px 14px;max-width:92%;align-self:flex-start;font-size:21px;line-height:1.35}
+.m small{display:block;font-size:12px;color:#8a91ad;font-weight:700}
+.m.q{border-left:7px solid #ff3670;font-weight:700}
+.m.s{padding:4px 12px;font-size:19px}
+footer{background:#fff;padding:8px 16px;font-size:14px;color:#5a6488;min-height:36px}
+main{flex:1;display:flex;min-height:0}
+#left{flex:1.7;background:#000;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
+#v{width:100%;height:100%;object-fit:contain;display:none}
+#hint{color:#aab2d5;font-size:17px;text-align:center;padding:30px;line-height:1.6}
+#chat{border-left:3px solid #ff3670;min-width:300px}
+@media(max-width:800px){main{flex-direction:column}#left{flex:0 0 35vh}#chat{border-left:0;min-width:0}}
+</style></head><body>
+<header><b>Тренажёр чата · «Сметчик-фрилансер»</b>
+<button id="start">Начать запись</button><button id="cam">Камера</button><button id="scr">Окно</button>
+<button id="mic">Слушать эксперта</button><button id="go">Пуск</button><button id="plus">Плюсики</button><button id="ask">Вопрос</button></header>
+<header id="blocks"></header>
+<div class="warn">Это не зрители. Сообщения придуманы для настроя: не называть их участниками и не отвечать на них в кадре как на настоящих.</div>
+<main><div id="left"><div id="hint">Нажмите «Камера», чтобы видеть себя,<br>или «Окно», чтобы показать здесь звонок или комнату.</div><video id="v" autoplay muted playsinline></video></div>
+<div id="chat"></div></main>
+<footer id="st">Нажмите «Пуск», затем «Слушать эксперта». Клавиши: 1–7 блок, пробел — плюсики, Q — вопрос.</footer>
+<script>
+const B=[
+{n:"Что такое фриланс",k:["фриланс","штат","удалён","бюро","роли","менеджер","продавец","миф"],
+ r:["Да, это про меня","Не думала, что столько ролей","Продавать самой страшнее всего","Узнаю себя","Интересно, дальше","Понятно","Я пока в штате, присматриваюсь","Про администратора точно"],
+ q:["Можно совмещать фриланс с работой в штате?","Чем фриланс отличается от удалённой работы в бюро?","С какого опыта можно начинать?","Нужно ли сразу оформлять самозанятость?","А если нет строительного образования?"]},
+{n:"Услуги",k:["услуг","заказыва","заказчик покупает","проверк","экспертиз","ведомост","объём"],
+ r:["Проверку чужой сметы я делала","Ведомости объёмов умею","Не знала, что это отдельная услуга","С экспертизой боязно","Записала","Хорошая таблица","Это мне подходит"],
+ q:["Что проще взять первым заказом?","Берут ли новичка на проверку смет?","Сопровождение в экспертизе считается отдельно?","Нужна ли своя лицензия на сметную программу?","Заказывают ли только ведомость объёмов без сметы?"]},
+{n:"Где искать заказы",k:["заказ","биржа","объявлен","портфолио","чат","соцсет","ваканс","клиент"],
+ r:["Объявление ещё ни разу не писала","На бирже тишина","Через знакомых получалось","Формулу записываю","Было → стало очень наглядно","Портфолио нет совсем","Попробую в этом месяце"],
+ q:["Что писать, если портфолио ещё нет?","Какие биржи подходят сметчику?","Сколько ждать первый отклик?","Можно ли показывать старые сметы как пример?","Стоит ли делать первый заказ бесплатно?"]},
+{n:"Цена",k:["цен","стоит","стоимост","дорог","расцен","занижен","срок"],
+ r:["Вот это самое больное","Всегда называю меньше","На «дорого» теряюсь","Согласна","Записала пять факторов","Было такое","Боюсь, что уйдут"],
+ q:["Как ответить, если говорят, что дорого?","Считать за объём или за часы?","Что делать, если уже занизила цену постоянному клиенту?","Доплата за срочность — это нормально?","Правки после экспертизы входят в цену?"]},
+{n:"Защита",k:["договор","предоплат","долг","оплат","защит","акт","претензи"],
+ r:["Работала без договора, зря","Предоплату брать стесняюсь","Случай очень знакомый","Чек-лист нужен","Меня так обманывали","Теперь только с договором"],
+ q:["Какую предоплату брать?","Если заказчик физлицо, договор нужен?","Достаточно ли переписки вместо договора?","Что делать, если не платят после сдачи?","Кто отвечает за ошибку в смете?"]},
+{n:"Первые месяцы",k:["первые месяц","нестабильн","волн","запас","результат","пустые"],
+ r:["Честно, это ценно","Запас на три месяца есть","Нужно настроиться","Спокойнее, когда знаешь заранее","Поняла"],
+ q:["Чем заниматься, когда заказов нет?","Через сколько обычно появляются постоянные клиенты?","Как не соглашаться на всё подряд?"]},
+{n:"План и курс",k:["план на","семь дней","курс","урок","памятк","программ","рассрочк"],
+ r:["Памятку заберу","План понятный","Начну с объявления","Спасибо, по делу","Было полезно","Посмотрю программу","Благодарю"],
+ q:["Подойдёт ли курс, если я только после обучения?","Сколько времени в неделю нужно на курс?","Будут ли шаблоны договора?","Есть ли обратная связь от экспертов?","Можно ли проходить в своём темпе?"]}
+];
+const C=["Здравствуйте!","Добрый день!","Слышно хорошо","Видно и слышно","Всем привет","Здравствуйте, я с вами","Готова","Присоединилась"];
+const P=["+","++","+++","Да","+ да","Конечно","Было такое","👍","да-да","Ага","Понятно","+ интересно"];
+const $=i=>document.getElementById(i),rnd=a=>a[Math.random()*a.length|0],used={};
+let blk=0,timer=null,heard=0,rec=null,listening=false,lastQ=0,lastP=0;
+function take(key,arr){const u=used[key]||(used[key]=new Set());if(u.size>=arr.length)u.clear();let v;do v=rnd(arr);while(u.has(v));u.add(v);return v}
+const N="Анна М.,Ольга,Татьяна К.,Елена,Марина С.,Ирина,Светлана,Наталья П.,Юлия,Екатерина,Дмитрий,Алексей В.,Сергей,Гульнара,Алсу,Виктория,Людмила,Оксана,Руслан,Айгуль,Павел,Надежда,Ксения,Роман,Эльвира,Галина,Андрей,Регина Ш.,Лариса,Вера,Инна,Артём,Жанна,Динара,Максим,Полина,Алёна,Марат,Нина,Валентина,Игорь,Карина,Лилия,Антон,Зульфия,Мария Т.,Евгения,Рамиль,Кристина,Олег".split(",");
+let who="";
+function add(t,cls){const d=document.createElement("div");d.className="m "+(cls||"");const s=document.createElement("small");s.textContent=who||rnd(N);who="";d.append(s,t);const c=$("chat");c.append(d);while(c.children.length>150)c.firstChild.remove();c.scrollTop=c.scrollHeight}
+function plus(n){for(let i=0;i<(n||8);i++)setTimeout(()=>add(rnd(P),"s"),i*350+Math.random()*250)}
+function ask(){lastQ=Date.now();add(take("q"+blk,B[blk].q),"q")}
+function react(){add(take("r"+blk,B[blk].r))}
+function set(i){blk=i;[...$("blocks").children].forEach((b,j)=>b.classList.toggle("on",j===i))}
+function tick(){const now=Date.now();
+ if(now-lastQ>45000)ask();else if(Math.random()<.7)react();else add(rnd(P),"s");
+ timer=setTimeout(tick,3500+Math.random()*4000)}
+function toggle(){if(timer){clearTimeout(timer);timer=null;$("go").textContent="Пуск";$("go").classList.remove("on")}
+ else{for(let i=0;i<8;i++)setTimeout(()=>add(take("c",C),"s"),i*600);lastQ=Date.now();timer=setTimeout(tick,6000);$("go").textContent="Стоп";$("go").classList.add("on")}}
+B.forEach((b,i)=>{const x=document.createElement("button");x.textContent=(i+1)+". "+b.n;x.onclick=()=>set(i);$("blocks").append(x)});set(0);
+const A=[
+[/из каког\S* город|откуда вы|напишите.{0,15}город|какие города/,["Казань","Москва","Санкт-Петербург","Уфа","Екатеринбург","Самара","Пермь","Краснодар","Новосибирск","Ижевск","Тюмень","Воронеж","Челябинск","Набережные Челны","Ростов-на-Дону","Омск"]],
+[/слышно|видно|слышите|видите/,["Слышно хорошо","Да, всё видно","+","Отлично слышно","Видно и слышно","Да"]],
+[/кем (вы )?работаете|чем занимаетесь|кто по профессии/,["Сметчик","Инженер ПТО","Бухгалтер, учусь на сметчика","В декрете","Прораб","Экономист","Только закончила курс","Проектировщик","Снабженец"]],
+[/какой.{0,10}опыт|сколько лет|давно (ли )?(вы )?(в сметах|работаете)/,["Полгода","2 года","Только учусь","5 лет","Больше 10 лет","Год","Опыта пока нет","3 года"]],
+[/(какой|какими|какую|каких|напишите|а вы|у вас).{0,30}програм/,["Гранд-Смета","Гранд","Smeta.ru","РИК","Excel пока","Гранд-Смета и Excel"]],
+[/брали (ли )?(уже )?заказ|есть ли.{0,20}заказ|пробовали|работали (ли )?на себя/,["Да, пару раз","Ещё нет","Только через знакомых","Хочу начать","Беру подработки","Пока боюсь","Был один заказ"]],
+[/что (вам )?меша|что пугает|чего бои|сложнее всего|какие трудности/,["Не знаю, где искать клиентов","Боюсь ошибиться в смете","Не знаю, сколько просить","Мало опыта","Нет времени","Стесняюсь себя продавать","Страшно без стабильного дохода"]],
+[/(напишите|у вас|а вы|вы |кто ).{0,30}договор/,["С договором","Без договора, к сожалению","Только переписка","Теперь всегда с договором","Не знаю, как составить"]],
+[/(напишите|какую|а вы|вы берёте|вы берете|кто ).{0,30}предоплат/,["30%","50%","Беру половину","Не брала ни разу","Стесняюсь просить"]],
+[/сколько (вы )?(берёте|берете|просите)|как считаете цену/,["Считаю по часам","По объёму","Называю наугад","Смотрю по сложности","Обычно занижаю"]],
+[/готовы|начинаем|поехали/,["Готовы!","Да","Поехали","+","Начинаем"]],
+[/есть (ли )?вопросы|задавайте|спрашивайте/,null],
+[/плюс|согласны|было (ли )?такое|знакомо|(всё |все )понятно$|верно ведь|интересно ли/,["+","++","Да","Понятно","Было такое","Конечно","Ага","👍","+ да"]]];
+let lastA=0;
+function answer(t){if(Date.now()-lastA<6000)return false;const x=A.find(a=>a[0].test(t));if(!x)return false;lastA=Date.now();
+ if(!x[1]){ask();setTimeout(ask,4000);return true}
+ const pool=[...x[1]],names=[...N];const n=Math.min(10,pool.length+2);
+ for(let i=0;i<n;i++)setTimeout(()=>{who=names.splice(Math.random()*names.length|0,1)[0];add(pool.length?pool.splice(Math.random()*pool.length|0,1)[0]:rnd(x[1]),"s")},1500+i*500+Math.random()*350);
+ return true}
+function onPhrase(t){t=t.toLowerCase();$("st").textContent="Слышу: "+t;answer(t);
+  let best=blk,score=0;B.forEach((b,i)=>{const s=b.k.filter(w=>t.includes(w)).length*(i===blk?1.5:1);if(s>score){score=s;best=i}});
+ if(score>=2&&best!==blk){set(best);setTimeout(react,1200)}
+ heard+=t.split(/\s+/).length;if(heard>90&&Date.now()-lastQ>20000){heard=0;setTimeout(ask,1500)}}
+function mic(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){$("st").textContent="Распознавание речи работает только в Google Chrome.";return}
+ if(listening){listening=false;rec.stop();$("mic").classList.remove("on");$("mic").textContent="Слушать эксперта";return}
+ rec=new R();rec.lang="ru-RU";rec.continuous=true;rec.interimResults=false;
+ rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onPhrase(e.results[i][0].transcript)};
+ rec.onerror=e=>{$("st").textContent="Микрофон: "+e.error;if(e.error==="not-allowed")listening=false};
+ rec.onend=()=>{if(listening)try{rec.start()}catch(_){}};
+ listening=true;rec.start();$("mic").classList.add("on");$("mic").textContent="Слушаю"}
+let src="";
+function stop(){const v=$("v");if(v.srcObject)v.srcObject.getTracks().forEach(x=>x.stop());v.srcObject=null;v.style.display="none";$("hint").style.display="";src="";$("cam").classList.remove("on");$("scr").classList.remove("on")}
+async function show(kind){const was=src;stop();if(was===kind)return;const v=$("v");
+ try{v.srcObject=kind==="cam"?await navigator.mediaDevices.getUserMedia({video:true}):await navigator.mediaDevices.getDisplayMedia({video:true});
+  src=kind;v.style.transform=kind==="cam"?"scaleX(-1)":"";v.style.display="block";$("hint").style.display="none";$(kind).classList.add("on");v.srcObject.getVideoTracks()[0].onended=stop}
+ catch(e){$("st").textContent="Видео недоступно: "+e.name}}
+$("cam").onclick=()=>show("cam");$("scr").onclick=()=>show("scr");
+$("start").onclick=()=>{if(!timer)toggle();if(!listening)mic()};
+$("mic").onclick=mic;$("go").onclick=toggle;$("plus").onclick=()=>plus(10);$("ask").onclick=ask;
+document.addEventListener("keydown",e=>{if(e.key>="1"&&e.key<="7")set(e.key-1);else if(e.code==="Space"){e.preventDefault();plus(10)}else if(e.code==="KeyQ")ask()});
+</script></body></html>
